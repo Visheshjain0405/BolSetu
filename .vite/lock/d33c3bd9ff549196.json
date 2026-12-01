@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "/Users/visheshjain/Library/CloudStorage/OneDrive-BlueDataConsulting/vishesh/demo-project",
+  "configFile": null,
+  "mode": "development",
+  "pid": 79624,
+  "startTime": "darwin:Tue Dec  1 14:46:17 2026",
+  "urls": {
+    "local": [
+      "http://localhost:5173/"
+    ],
+    "network": []
+  }
+}
