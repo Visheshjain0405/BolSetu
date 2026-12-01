@@ -75,14 +75,14 @@ Return ONLY a single valid JSON object with these exact keys:
 }
 
 Intent rules:
-- "add_sale": user records a sale (e.g. "Aaj 5000 rupaye ki sale hui", "Aaje 8000 rupiya nu vechan thayu").
-- "add_expense": user records spending/expense (e.g. "Aaj 500 rupaye petrol mein kharch hue", "Shop ka electricity bill 2000 rupaye tha").
+- "add_sale": user states/records a sale with an amount, even in past tense (e.g. "Aaj 5000 rupaye ki sale hui", "मैं कल के दिन में ₹20000 की सेल की थी", "Kal 10000 ki sale hui thi", "Aaje 8000 rupiya nu vechan thayu").
+- "add_expense": user states/records spending/expense with an amount (e.g. "Aaj 500 rupaye petrol mein kharch hue", "Kal 2000 bijli bill bhara").
 - "add_udhar": user gave credit / udhar to a customer (e.g. "Ramesh ko 1000 rupaye udhar diye", "Rameshbhai ne 2000 rupiya udhar aapya").
 - "record_repayment": customer paid back money (e.g. "Ramesh ne 500 rupaye wapas kar diye"). Never classify repayment as add_sale.
 - "check_customer_balance": user asks how much a specific customer owes (e.g. "Ramesh ka kitna udhar baki hai?").
 - "list_pending_udhar": user asks total udhar or list of all customers with pending udhar (e.g. "Mere total customers ka kitna udhar baki hai?").
-- "query_sales_summary": user asks how much total sales happened in a period (e.g. "आज मेरी कुल बिक्री कितनी हुई?", "कल मेरी कितनी बिक्री हुई थी?", "29 नवंबर को कितनी बिक्री हुई थी?", "इस महीने कितनी बिक्री हुई?", "How much did I sell yesterday?").
-- "query_expense_summary": user asks how much expenses happened in a period (e.g. "आज कितना खर्च हुआ?", "पिछले महीने कुल कितना खर्च हुआ?", "ગયા મહિને કેટલો ખર્ચ થયો હતો?").
+- "query_sales_summary": ONLY when user ASKS a question about total sales without stating an amount to record (e.g. "आज मेरी कुल बिक्री कितनी हुई?", "कल मेरी कितनी बिक्री हुई थी?", "29 नवंबर को कितनी बिक्री हुई थी?", "How much did I sell yesterday?").
+- "query_expense_summary": ONLY when user ASKS a question about total expenses (e.g. "आज कितना खर्च हुआ?", "पिछले महीने कुल कितना खर्च हुआ?", "ગયા મહિને કેટલો ખર્ચ થયો હતો?").
 - "query_payment_breakdown": user asks how much was received in cash vs UPI (e.g. "नकद और UPI से कितनी बिक्री हुई?", "કેટલા રૂપિયા રોકડ અને UPI માં મળ્યા?").
 - "query_top_udhar_customer": user asks which customer owes the highest udhar (e.g. "सबसे ज्यादा उधार किस ग्राहक का बाकी है?").
 - "query_repayments_summary": user asks how many customers repaid or how much repayment was received (e.g. "आज कितने ग्राहकों ने पैसे वापस किए?").
@@ -191,9 +191,21 @@ async function extractIntentFromTranscript(transcript, language) {
     throw new Error("Ollama returned invalid JSON");
   }
 
-  const intent = VALID_INTENTS.includes(parsed.intent)
+  let intent = VALID_INTENTS.includes(parsed.intent)
     ? parsed.intent
     : "unknown";
+
+  const amount = toNullableNumber(parsed.amount);
+
+  // Safeguard: if user stated a concrete amount without asking a question, treat it as a write intent, not a query
+  const isQuestion = /(कितनी|कितना|कितने|કેટલી|કેટલો|કેટલા|how much|how many|\?)/i.test(
+    transcript
+  );
+  if (!isQuestion && amount !== null && amount > 0) {
+    if (intent === "query_sales_summary") intent = "add_sale";
+    else if (intent === "query_expense_summary") intent = "add_expense";
+    else if (intent === "query_repayments_summary") intent = "record_repayment";
+  }
 
   const dateType = VALID_DATE_TYPES.includes(parsed.dateType)
     ? parsed.dateType
@@ -224,7 +236,7 @@ async function extractIntentFromTranscript(transcript, language) {
 
   return {
     intent,
-    amount: toNullableNumber(parsed.amount),
+    amount,
     cashAmount,
     upiAmount,
     otherAmount,

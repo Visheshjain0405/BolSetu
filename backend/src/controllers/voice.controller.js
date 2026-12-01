@@ -183,12 +183,19 @@ const processVoice = async (req, res) => {
         });
       }
 
+      const dateRes = resolveVoiceDateRange(extracted);
+      const resolvedTransactionDate =
+        dateRes.resolved && dateRes.startUtc
+          ? new Date(dateRes.startUtc.getTime() + 12 * 60 * 60 * 1000).toISOString()
+          : extracted.transactionDate;
+
       return res.json({
         success: true,
         requiresConfirmation: true,
         data: {
           ...extracted,
           ...check.normalized,
+          transactionDate: resolvedTransactionDate,
           transcript: cleanTranscript,
           language: lang,
           idempotencyKey,
